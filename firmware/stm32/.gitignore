@@ -1,0 +1,23 @@
+# Build & Binary outputs
+**/Debug/
+**/Release/
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+*.o
+*.d
+*.su
+*.cyclo
+
+# IDE & Debug Launch settings
+*.launch
+.metadata/
+.settings/
+*.ioc.bak
+
+# OS junk files
+Thumbs.db
+desktop.ini
+.DS_Store
