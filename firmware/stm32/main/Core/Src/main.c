@@ -79,11 +79,7 @@ uint32_t last_heartbeat_tick = 0;
 // ==================== 3. Joystick (KY-023) ====================
 uint32_t joy_adc[2]; // joy_adc[0] = X, joy_adc[1] = Y
 uint32_t last_x = 0, last_y = 0;
-uint32_t last_joy_tick = 0;
-
-uint8_t last_sw_state = GPIO_PIN_SET;
 uint8_t last_sw = 0;
-uint32_t last_sw_tick = 0;
 
 // ==================== 4. Buzzer & Music (KY-006) ====================
 volatile uint8_t play_cmd = 0; // 1 = Pass, 2 = Fail
