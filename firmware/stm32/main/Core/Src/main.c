@@ -672,13 +672,13 @@ static void MX_GPIO_Init(void) {
 
 /* USER CODE BEGIN 4 */
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
-	if (huart->Instance == USART2) {
+	if (huart->Instance == USART1) {
 		if (esp_rx_data == 'P' || esp_rx_data == 'p') {
 			play_cmd = 1;
 		} else if (esp_rx_data == 'F' || esp_rx_data == 'f') {
 			play_cmd = 2;
 		}
-		HAL_UART_Receive_IT(&huart2, &esp_rx_data, 1);
+		HAL_UART_Receive_IT(&huart1, &esp_rx_data, 1);
 	}
 }
 /* USER CODE END 4 */
