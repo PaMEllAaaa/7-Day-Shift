@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+:root {
+  /* Colors - Day Mode (Default) */
+  --sky-top: #f8ffce;
+  --sky-bottom: #FFADDB;
+  --foreground: #1e293b;
+  --accent-pink: #DF5B96;
+  --card-bg: #FDE9E9;
+
+  /* Status Colors */
+  --status-online: #22c55e;
+  --status-active: #eab308;
+  --status-offline: #ef4444;
+  --gold-gain: #232F7F;
+  --gold-loss: #F7E6B4;
+
+  /* Shadows */
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.05);
+
+  /* Typography */
+ --font-mono: var(--font-anonymous-pro), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Night Mode Overrides */
+.night {
+  --sky-top: #B07CD8;
+  --sky-bottom: #181467;
+  --foreground: #f8fafc;
+  --accent-pink: #7F2D67;
+  --card-bg: #ADADCF;
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+@theme {
+  --color-foreground: var(--foreground);
+  --color-accent: var(--accent-pink);
+  --color-card: var(--card-bg);
+  --color-gold-gain: var(--gold-gain);
+  --color-gold-loss: var(--gold-loss);
+  
+  --color-online: var(--status-online);
+  --color-active: var(--status-active);
+  --color-offline: var(--status-offline);
+
+  --shadow-card: var(--shadow-card);
+  --font-sans: var(--font-mono);
+  --font-mono: var(--font-mono);
+}
+
+/* Base Layout */
+* {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 100%);
+  transition: color 0.6s ease;
+}
+
+/* Game Animations */
+@keyframes floatClouds {
+  0% { transform: translateX(-20vw); }
+  100% { transform: translateX(110vw); }
+}
+
+@keyframes housePop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes floatUpFade {
+  0% { opacity: 1; transform: translateY(0) scale(0.95); }
+  100% { opacity: 0; transform: translateY(-45px) scale(1.1); }
+}
+
+@keyframes screenShake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-8px, 4px); }
+  50% { transform: translate(8px, -4px); }
+  75% { transform: translate(-6px, -2px); }
+}
+
+.animate-cloud-slow { animation: floatClouds 55s linear infinite; }
+.animate-cloud-fast { animation: floatClouds 35s linear infinite; }
+.animate-house-pop { animation: housePop 0.35s ease-out; }
+.animate-gold-float { animation: floatUpFade 1.2s ease-out forwards; }
+.animate-thief-shake { animation: screenShake 0.4s ease-in-out; }
