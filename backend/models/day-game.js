@@ -28,7 +28,7 @@ function createDayGame(config, clock, random, playSound, readRtcTime = () => nul
   let primeActive = false;
   let hadPrimeVip = false;
   let lastSlot = -1;
-  let item = null;
+  let items = [];
   let stars = 0;
   let securityStartedAt = null;
   let securityEndsAt = null;
@@ -40,12 +40,21 @@ function createDayGame(config, clock, random, playSound, readRtcTime = () => nul
     return now + min + Math.floor(random() * (max - min + 1));
   }
 
+  function thiefRange() {
+    const [min, max] = night.thiefIntervalMs;
+    const reduction = (day - 1) * 1200; // 1.2s faster per night
+    return [
+      Math.max(4000, min - reduction), // Min floor: 4s
+      Math.max(7000, max - reduction), // Max floor: 7s
+    ];
+  }
+
   function startDay(now) {
     phase = "day";
     startedAt = now;
     endsAt = now + config.dayDurationMs;
     shiftElapsedAt = createShiftClock(now, readRtcTime);
-    item = null;
+    items = [];
     lastSlot = -1;
     primeEndsAt = null;
     primeActive = false;
@@ -98,7 +107,7 @@ function createDayGame(config, clock, random, playSound, readRtcTime = () => nul
     startedAt = now;
     endsAt = now + night.nightDurationMs;
     shiftElapsedAt = createShiftClock(now, readRtcTime);
-    item = null;
+    items = [];
     lastSlot = -1;
     nextCustomerAt = null;
     nextVipAt = null;
@@ -107,13 +116,13 @@ function createDayGame(config, clock, random, playSound, readRtcTime = () => nul
     securityStartedAt = null;
     securityEndsAt = null;
     lastTheft = null;
-    nextThiefAt = nextEventAt(now, night.thiefIntervalMs);
+    nextThiefAt = nextEventAt(now, thiefRange());
   }
 
   function endGame(reason) {
     phase = "ended";
     endReason = reason;
-    item = null;
+    items = [];
     nextCustomerAt = null;
     nextVipAt = null;
     primeActive = false;
@@ -129,6 +138,9 @@ function createDayGame(config, clock, random, playSound, readRtcTime = () => nul
       // Account for the scheduled visit if a tick skipped the end of Prime Time.
       if (!hadPrimeVip) recordVip(Math.min(nextVipAt, now));
       primeActive = false;
+      primeEndsAt = null;
+      itemGoldCollected = 0;
+      hadPrimeVip = false;
       if (remaining > 0) scheduleVisitors(now);
     }
     if (remaining === 0) {
@@ -156,25 +168,28 @@ function createDayGame(config, clock, random, playSound, readRtcTime = () => nul
       nextVipAt = nextEventAt(now, config.primeVipMs);
       playSound("P");
     }
+    items = items.filter((entry) => now < entry.expiresAt);
     if (primeActive) return;
-    const slot = Math.floor((now - startedAt) / config.spawnIntervalMs);
+    const spawnIntervalMs = config.spawnIntervalMs + (day - 1) * 300;
+    const slot = Math.floor((now - startedAt) / spawnIntervalMs);
     if (slot !== lastSlot) {
       lastSlot = slot;
-      const spawnedAt = startedAt + slot * config.spawnIntervalMs;
-      const expiresAt = spawnedAt + Math.min(config.itemLifetimeMs, config.spawnIntervalMs);
+      const spawnedAt = startedAt + slot * spawnIntervalMs;
+      const itemLifetimeMs = Math.max(2000, config.itemLifetimeMs - (day - 1) * 200);
+      const expiresAt = spawnedAt + itemLifetimeMs
       if (expiresAt <= endsAt) {
-        const kind = random() < config.bombChance ? "bomb" : "coin";
-        item = { id: randomUUID(), kind, x: random(), spawnedAt, expiresAt };
+        const bombChance = Math.min(0.65, config.bombChance + (day - 1) * 0.05);
+        const kind = random() < bombChance ? "bomb" : "coin";
+        items.push({ id: randomUUID(), kind, x: random(), spawnedAt, expiresAt });
       }
     }
-    if (item && now >= item.expiresAt) item = null;
   }
 
   function tickNight(now) {
     if (now >= nextThiefAt) {
       const blocked = securityEndsAt !== null && nextThiefAt < securityEndsAt;
       lastTheft = { blocked, loss: blocked ? 0 : night.thiefPenalty, at: now };
-      nextThiefAt = nextEventAt(now, night.thiefIntervalMs);
+      nextThiefAt = nextEventAt(now, thiefRange());
       if (!blocked) {
         successfulThefts++;
         deductGold(night.thiefPenalty, now);
@@ -185,22 +200,24 @@ function createDayGame(config, clock, random, playSound, readRtcTime = () => nul
       }
     }
     if (securityEndsAt === null || now >= securityEndsAt) {
-      item = null;
+      items = [];
       return;
     }
+    items = items.filter((entry) => now < entry.expiresAt);
     if (stars >= night.securityMaxStars || securityEndsAt >= securityLimit()) return;
-    const slot = Math.floor((now - securityStartedAt) / night.starIntervalMs);
+    const starIntervalMs = Math.max(1200, 3500 - (day - 1) * 250);
+    const slot = Math.floor((now - securityStartedAt) / starIntervalMs);
     if (slot === lastSlot) return;
     lastSlot = slot;
-    const spawnedAt = securityStartedAt + slot * night.starIntervalMs;
-    item = {
+    const spawnedAt = securityStartedAt + slot * starIntervalMs;
+    items.push({
       id: randomUUID(),
       kind: "star",
       x: random(),
       y: random(),
       spawnedAt,
-      expiresAt: Math.min(spawnedAt + night.starIntervalMs, securityEndsAt, endsAt),
-    };
+      expiresAt: Math.min(spawnedAt + starIntervalMs, securityEndsAt, endsAt),
+    });
   }
 
   function securityLimit() {
@@ -237,7 +254,8 @@ function createDayGame(config, clock, random, playSound, readRtcTime = () => nul
     const now = clock();
     tick(now);
     return {
-      day, phase, endReason, now, endsAt, gold, item, itemGoldCollected,
+      day, phase, endReason, now, endsAt, gold, item: items[0] ?? null,
+      items, itemGoldCollected,
       primeThreshold: config.primeThreshold, primeEndsAt,
       primeActive, nextCustomerAt, nextVipAt, lastVisitor, lastCustomer, lastVip,
       lastTheft,
@@ -272,9 +290,10 @@ function createDayGame(config, clock, random, playSound, readRtcTime = () => nul
   function collect(id, expectedPhase = phase) {
     const now = clock();
     tick(now);
-    if (phase !== expectedPhase || !item || item.id !== id) return false;
-    const { kind } = item;
-    item = null;
+    if (phase !== expectedPhase) return false;
+    const index = items.findIndex((entry) => entry.id === id);
+    if (index === -1) return false;
+    const [{ kind }] = items.splice(index, 1);
     if (kind === "star") {
       stars++;
       securityEndsAt = Math.min(securityEndsAt + night.securityBonusPerStarMs, securityLimit());
@@ -282,7 +301,7 @@ function createDayGame(config, clock, random, playSound, readRtcTime = () => nul
     }
     if (kind === "bomb") {
       bombsHit++;
-      deductGold(config.bombPenalty, now);
+      itemGoldCollected = Math.max(0, itemGoldCollected - config.bombPenalty);
       return true;
     }
     itemsCollected++;
