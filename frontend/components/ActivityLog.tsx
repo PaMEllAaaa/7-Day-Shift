@@ -33,7 +33,7 @@ export default function ActivityLog({
   }, []);
 
   // Keep only logs that haven't expired yet, capped at the latest `maxVisible`
-  const activeLogs = logs
+  const activeLogs =
     now === 0
       ? []
       : logs

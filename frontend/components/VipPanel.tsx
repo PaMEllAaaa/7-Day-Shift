@@ -5,16 +5,15 @@ export interface VipCustomer {
   name: "Pam" | "Ink" | "Guitar";
   isActive: boolean;
   bonus: number;
-  inactiveImg?: string; // e.g. "/vips/pam-inactive.png"
-  activeImg?: string;   // e.g. "/vips/pam-active.png"
+  inactiveImg?: string; 
+  activeImg?: string;   
 }
 
 interface VipPanelProps {
   vips: VipCustomer[];
-  onTriggerVip?: (id: string) => void; // Optional click trigger for testing
 }
 
-export default function VipPanel({ vips, onTriggerVip }: VipPanelProps) {
+export default function VipPanel({ vips }: VipPanelProps) {
   return (
     <aside
       aria-label="VIP Customers"
@@ -27,16 +26,13 @@ export default function VipPanel({ vips, onTriggerVip }: VipPanelProps) {
           const currentImg = vip.isActive ? vip.activeImg : vip.inactiveImg;
 
           return (
-            <button
+            <div
               key={vip.id}
-              type="button"
-              onClick={() => onTriggerVip?.(vip.id)}
-              disabled={!onTriggerVip}
-              className={`relative w-22 h-22 rounded-2xl bg-card shadow-card backdrop-blur-sm flex flex-col items-center justify-center transition-all duration-300 ${
+              className={`relative w-28 h-28 rounded-2xl bg-card shadow-card backdrop-blur-sm flex flex-col items-center justify-center transition-all duration-300 select-none ${
                 vip.isActive
                   ? "ring-2 ring-accent scale-110 opacity-100"
                   : "opacity-50 grayscale"
-              } ${onTriggerVip ? "cursor-pointer hover:opacity-85" : "cursor-default"}`}
+              }`}
             >
               {/* Status Indicator Dot (Top-Right) */}
               <span
@@ -50,7 +46,7 @@ export default function VipPanel({ vips, onTriggerVip }: VipPanelProps) {
                 <img
                   src={currentImg}
                   alt={vip.name}
-                  className="w-10 h-10 object-contain mb-1 transition-transform duration-300"
+                  className="w-16 h-16 object-contain mb-1 transition-transform duration-300"
                 />
               ) : (
                 <div
@@ -73,7 +69,7 @@ export default function VipPanel({ vips, onTriggerVip }: VipPanelProps) {
               <span className="text-[10px] font-bold opacity-80">
                 {vip.isActive ? `+${vip.bonus}g!` : `${vip.bonus}g`}
               </span>
-            </button>
+            </div>
           );
         })}
       </div>

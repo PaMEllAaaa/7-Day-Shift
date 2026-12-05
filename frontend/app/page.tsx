@@ -2,11 +2,12 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-
 import { Sun, Moon } from "lucide-react";
+import { useGameBackend } from "@/hooks/useGameBackend";
 
 export default function HomePage() {
   const router = useRouter();
+  const { cursorRef } = useGameBackend(false);
 
   const handleStart = () => {
     router.push("/game");
@@ -66,6 +67,14 @@ export default function HomePage() {
           Start
         </button>
       </div>
+
+      {/* Physical Joystick Cursor */}
+      <div
+        ref={cursorRef}
+        aria-hidden="true"
+        style={{ willChange: "transform" }}
+        className="fixed top-0 left-0 w-6 h-6 rounded-full border-2 border-black bg-black/20 pointer-events-none z-50"
+      />
     </main>
   );
 }

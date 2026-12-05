@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-
 export type GameResult = "WIN" | "LOSE" | null;
 
 interface GameOverModalProps {
@@ -32,9 +30,7 @@ export default function GameOverModal({
     >
       <div className="w-full max-w-md rounded-3xl bg-card shadow-card p-8 text-center flex flex-col items-center gap-4">
         <h2
-          className={`text-3xl font-bold ${
-            isWin ? "text-online" : "text-red-500"
-          }`}
+          className="text-3xl font-bold text-accent"
         >
           {isWin ? "You Win!" : "You Lose"}
         </h2>
