@@ -7,6 +7,6 @@ module.exports = {
   securityBonusPerStarMs: 1000,
   securityMaxMs: 30000,
   securityMaxStars: 15,
-  thiefIntervalMs: [8000, 12000],
+  thiefIntervalMs: [10000, 18000],
   thiefPenalty: 30,
 };
