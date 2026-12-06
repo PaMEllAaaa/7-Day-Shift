@@ -103,7 +103,7 @@ export function useGameBackend(autoStart = true) {
   const [state, setState] = useState<BackendState | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [activeVipIndex, setActiveVipIndex] = useState<number | null>(null);
-  const [clockText, setClockText] = useState("--:--");
+  const [clockText, setClockText] = useState("--:--:--");
 
   const prevSummaryRef = useRef<BackendState["summary"] | null>(null);
   const vipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -133,7 +133,7 @@ export function useGameBackend(autoStart = true) {
     const time = `${now.getHours().toString().padStart(2, "0")}:${now
       .getMinutes()
       .toString()
-      .padStart(2, "0")}`;
+      .padStart(2, "0")}:${now.getSeconds().toString().padStart(2, "0")}`;
 
     setLogs((prev) => [
       ...prev.slice(-10),
@@ -298,7 +298,7 @@ export function useGameBackend(autoStart = true) {
           `${d.getHours().toString().padStart(2, "0")}:${d
             .getMinutes()
             .toString()
-            .padStart(2, "0")}`
+            .padStart(2, "0")}:${d.getSeconds().toString().padStart(2, "0")}`
         );
 
         const prev = prevSummaryRef.current;

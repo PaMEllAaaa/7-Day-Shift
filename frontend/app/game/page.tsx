@@ -154,7 +154,7 @@ export default function GamePage() {
         <h2 className="text-xl font-bold text-accent">
           Date {day} ({isNight ? "Night" : "Day"})
         </h2>
-        <p className="text-lg font-bold text-accent">Time {clockText}</p>
+        <p className="text-lg font-bold text-accent tabular-nums whitespace-nowrap">Time {clockText}</p>
       </div>
 
       {/* Right Panel: VIP (Day) vs Security Battery (Night) */}
