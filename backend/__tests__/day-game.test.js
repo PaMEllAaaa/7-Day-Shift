@@ -74,7 +74,7 @@ test("only live, server-issued items award Prime Time points, once each", () => 
 test("item points unlock repeatable Prime Time boosts with faster customers", () => {
   const { game, sounds, advance } = setup();
   game.manualCustomer();
-  game.start();
+  const dayEndsAt = game.start().endsAt;
   const count = Math.ceil(config.primeThreshold / config.itemPoints);
   for (let i = 0; i < count; i++) {
     if (i) advance(config.spawnIntervalMs);
@@ -102,7 +102,11 @@ test("item points unlock repeatable Prime Time boosts with faster customers", ()
   const secondPrime = game.state();
   assert.equal(secondPrime.day, prime.day);
   assert.equal(secondPrime.primeActive, true);
-  assert.equal(secondPrime.primeEndsAt - secondPrime.now, config.primeDurationMs);
+  assert.equal(secondPrime.primeEndsAt, Math.min(secondPrime.now + config.primeDurationMs, dayEndsAt));
+  advance(secondPrime.primeEndsAt - secondPrime.now);
+  const afterSecondPrime = game.state();
+  assert.equal(afterSecondPrime.primeActive, false);
+  assert.equal(afterSecondPrime.phase, secondPrime.primeEndsAt === dayEndsAt ? "night" : "day");
 });
 
 test("the day deadline opens night and rejects an old daytime item", () => {
@@ -371,35 +375,38 @@ test("shift timing follows the RTC across midnight, falls back on disconnect, an
   const game = createDayGame({ ...config, thiefIntervalMs: [100000, 100000] }, () => now,
     () => 0.5, () => {}, board.readRtcTime);
   const rtcStart = Date.UTC(2026, 11, 2, 23, 59, 30);
+  const daySeconds = config.dayDurationMs / 1000;
   const receiveRtc = seconds => board.receive(rtcTopic,
     new Date(rtcStart + seconds * 1000).toISOString().slice(0, 19).replace("T", " "));
 
   receiveRtc(0);
   game.start();
-  for (let second = 1; second <= 88; second++) {
+  for (let second = 1; second < daySeconds - 1; second++) {
     now += 1000;
     receiveRtc(second);
     assert.equal(game.state().phase, "day");
   }
   now += 1000;
-  receiveRtc(90);
+  receiveRtc(daySeconds);
   const night = game.state();
   assert.equal(night.phase, "night");
-  assert.equal(night.endsAt - now, 90000);
+  assert.equal(night.endsAt - now, config.nightDurationMs);
   assert.equal(game.activateSecurity(), true);
   const securityEndsAt = game.state().security.endsAt;
 
   board.reset();
   now += 5000;
-  assert.equal(game.state().endsAt - now, 85000);
-  receiveRtc(120);
-  assert.equal(game.state().endsAt - now, 85000);
+  const remainingAfterDisconnect = config.nightDurationMs - 5000;
+  assert.equal(game.state().endsAt - now, remainingAfterDisconnect);
+  receiveRtc(daySeconds + 30);
+  assert.equal(game.state().endsAt - now, remainingAfterDisconnect);
   now += 1000;
-  receiveRtc(122);
-  assert.equal(game.state().endsAt - now, 83000);
+  receiveRtc(daySeconds + 32);
+  const remainingAfterReconnect = remainingAfterDisconnect - 2000;
+  assert.equal(game.state().endsAt - now, remainingAfterReconnect);
   assert.equal(game.state().security.endsAt, securityEndsAt);
   board.reset();
-  now += 83000;
+  now += remainingAfterReconnect;
   assert.equal(game.state().day, 2);
   assert.equal(game.state().phase, "day");
 });

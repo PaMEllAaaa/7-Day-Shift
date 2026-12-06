@@ -61,10 +61,10 @@ The server keeps one active round in memory. Use `POST /day/replay` after the ro
 
 | Phase | Default behavior | Configuration |
 | :--- | :--- | :--- |
-| **Day** | Lasts 90 seconds. Regular customers arrive every 8–12 seconds and earn 10 gold each. Falling items add 5 points toward Prime Time. Bombs deduct 10 gold. | `config/day-config.js` |
-| **Prime Time** | Starts once per day at 25 item points and lasts up to 20 seconds. Falling items pause, regular customers arrive every 2–4 seconds, and at least one VIP arrives during the boost. VIPs appear exclusively during Prime Time and earn 30 gold each. | `config/day-config.js` |
-| **Night** | Lasts 90 seconds. Thieves arrive every 16–24 seconds and deduct 30 gold when the shop is unprotected. | `config/night-config.js` |
-| **Security Mode** | Can be activated once per night. Starts at 15 seconds. Each star adds 1 second up to a total of 30 seconds. | `config/night-config.js` |
+| **Day** | Lasts 60 seconds. Regular customers arrive every 8–12 seconds and earn 10 gold each. Falling items add 5 Prime Time points. Bombs deduct 10 Prime Time points, with a floor of zero. | `config/day-config.js` |
+| **Prime Time** | Starts at 25 item points, lasts up to 20 seconds, and ends at nightfall if the shift runs out of time. The meter resets after the boost, so it can be earned again. During the boost, item spawns pause, regular customers arrive every 2.5–4 seconds, and at least one VIP arrives. VIPs appear only during Prime Time and earn 30 gold each. | `config/day-config.js` |
+| **Night** | Lasts 60 seconds. Thief arrivals start at 8–12 seconds apart on Night 1. Both ends of the interval shrink by 1.2 seconds each night, reaching a floor of 4–7 seconds. An unblocked thief deducts 30 gold. | `config/night-config.js`, `models/day-game.js` |
+| **Security Mode** | Can be activated once per night. Starts at 15 seconds. Each star adds 1 second up to a total of 30 seconds. Stars spawn every 3.5 seconds on Night 1 and every 2 seconds on Night 7. | `config/night-config.js`, `models/day-game.js` |
 | **End of Game** | The round ends when the balance falls below zero, the player completes Night 7, or the player quits. The summary shows gross revenue from regular customers and VIPs, counts by VIP type, and successful and blocked thefts. | `models/day-game.js` |
 
 A fresh DS1302 reading drives the shift timer. The timer continues on the backend clock when RTC data is unavailable. Security Mode uses the backend clock.

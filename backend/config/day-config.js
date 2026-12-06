@@ -1,6 +1,6 @@
 // Durations and intervals are in milliseconds.
 module.exports = {
-  dayDurationMs: 90000,
+  dayDurationMs: 60000,
   spawnIntervalMs: 3500,
   itemLifetimeMs: 5000,
   itemPoints: 5,
