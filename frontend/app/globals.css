@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+:root {
+  /* Sky & Text Over Sky (Day Default) */
+  --sky-top: #f8ffce;
+  --sky-bottom: #FFADDB;
+  --sky-text: #1e293b;
+
+  /* UI Surface Colors */
+  --foreground: #1e293b;
+  --accent-pink: #DF5B96;
+  --card-bg: #FDE9E9;
+
+  /* Status & Log Colors */
+  --status-online: #22c55e;
+  --status-active: #eab308;
+  --status-offline: #ef4444;
+  --gold-gain: #232F7F;
+  --gold-loss: #DC2626;
+
+  /* Shadows & Typography */
+  --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+  --font-app: var(--font-anonymous-pro), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Night Mode Overrides (Sky Background + Bright Text on Sky) */
+.night {
+  --sky-top: #B07CD8;
+  --sky-bottom: #181467;
+  --sky-text: #f8fafc;
+}
+
+@theme inline {
+  --color-sky-text: var(--sky-text);
+  --color-foreground: var(--foreground);
+  --color-accent: var(--accent-pink);
+  --color-card: var(--card-bg);
+  --color-gold-gain: var(--gold-gain);
+  --color-gold-loss: var(--gold-loss);
+
+  --color-online: var(--status-online);
+  --color-active: var(--status-active);
+  --color-offline: var(--status-offline);
+
+  --shadow-card: var(--card-shadow);
+  --font-sans: var(--font-app);
+  --font-mono: var(--font-app);
+}
+
+/* Base Layout */
+* {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  color: var(--foreground);
+  font-family: var(--font-app);
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 100%);
+}
+
+/* Store Shake Animations */
+@keyframes store-shake-customer {
+  0%, 100% { transform: translateX(0) rotate(0deg) scale(1); }
+  20% { transform: translateX(-5px) rotate(-1.2deg) scale(1.02); }
+  40% { transform: translateX(5px) rotate(1.2deg) scale(1.02); }
+  60% { transform: translateX(-3px) rotate(-0.6deg) scale(1.01); }
+  80% { transform: translateX(3px) rotate(0.6deg) scale(1.01); }
+}
+
+@keyframes store-shake-thief {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  15% { transform: translate(-10px, -2px) rotate(-2.5deg); }
+  30% { transform: translate(10px, 2px) rotate(2.5deg); }
+  45% { transform: translate(-8px, 1px) rotate(-2deg); }
+  60% { transform: translate(8px, -1px) rotate(2deg); }
+  75% { transform: translate(-4px, 0) rotate(-1deg); }
+}
+
+.animate-store-customer {
+  animation: store-shake-customer 0.45s ease-in-out;
+}
+
+.animate-store-thief {
+  animation: store-shake-thief 0.5s ease-in-out;
+}
