@@ -11,12 +11,19 @@ function setup(random = () => 0.5, overrides = {}, readRtc = () => null) {
   return { game, sounds, advance(ms) { time += ms; } };
 }
 
-test("bombs deduct shop gold once without sound and end the round on a negative balance", () => {
+test("bombs deduct Prime Time points once without changing shop gold or playing a sound", () => {
   let roll = 0.5;
-  const { game, sounds, advance } = setup(() => roll);
-  const coin = game.start().item;
-  assert.equal(coin.kind, "coin");
-  assert.equal(game.collect(coin.id), true);
+  const { game, sounds, advance } = setup(() => roll, { normalCustomerMs: [80000, 80000] });
+  game.manualCustomer();
+  game.start();
+  for (let collected = 0; collected < 3; collected++) {
+    const coin = game.state().item;
+    assert.equal(coin.kind, "coin");
+    assert.equal(game.collect(coin.id), true);
+    if (collected < 2) advance(config.spawnIntervalMs);
+  }
+  const before = game.state();
+  assert.equal(before.itemGoldCollected, 3 * config.itemPoints);
   roll = 0;
   advance(config.spawnIntervalMs);
   const bomb = game.state().item;
@@ -24,31 +31,30 @@ test("bombs deduct shop gold once without sound and end the round on a negative 
   assert.equal(game.collect(bomb.id), true);
   assert.equal(game.collect(bomb.id), false);
   const state = game.state();
-  assert.equal(state.itemGoldCollected, config.itemPoints);
-  assert.equal(state.gold, -config.bombPenalty);
-  assert.equal(state.summary.revenue, 0);
-  assert.equal(state.summary.itemsCollected, 1);
+  assert.equal(state.itemGoldCollected, before.itemGoldCollected - config.bombPenalty);
+  assert.equal(state.gold, config.customerGold);
+  assert.equal(state.summary.revenue, config.customerGold);
+  assert.equal(state.summary.itemsCollected, 3);
   assert.equal(state.summary.bombsHit, 1);
-  assert.equal(state.phase, "ended");
-  assert.equal(state.endReason, "bankrupt");
-  assert.equal(state.endsAt, state.now);
-  assert.equal(state.item, null);
-  assert.equal(state.nextCustomerAt, null);
-  assert.equal(game.manualCustomer(), null);
-  advance(config.dayDurationMs);
-  assert.equal(game.state().gold, state.gold);
+  assert.equal(state.phase, "day");
   assert.deepEqual(sounds, []);
 });
 
-test("a bomb that leaves exactly zero gold does not end the shift", () => {
-  const { game } = setup(() => 0);
-  game.manualCustomer();
+test("a bomb floors Prime Time points at zero and leaves a zero-gold shop open", () => {
+  let roll = 0.5;
+  const { game, advance } = setup(() => roll);
   assert.equal(game.collect(game.start().item.id), true);
-  assert.equal(game.state().gold, 0);
-  assert.equal(game.state().phase, "day");
+  assert.equal(game.state().itemGoldCollected, config.itemPoints);
+  roll = 0;
+  advance(config.spawnIntervalMs);
+  assert.equal(game.collect(game.state().item.id), true);
+  const state = game.state();
+  assert.equal(state.itemGoldCollected, 0);
+  assert.equal(state.gold, 0);
+  assert.equal(state.phase, "day");
 });
 
-test("only live, server-issued items award gold, once each", () => {
+test("only live, server-issued items award Prime Time points, once each", () => {
   const { game, sounds, advance } = setup();
   assert.equal(game.state().phase, "idle");
   const first = game.start().item;
@@ -56,6 +62,7 @@ test("only live, server-issued items award gold, once each", () => {
   assert.equal(game.collect("made-up"), false);
   assert.equal(game.collect(first.id), true);
   assert.equal(game.collect(first.id), false);
+  assert.equal(game.state().itemGoldCollected, config.itemPoints);
   assert.equal(game.state().gold, 0);
   advance(config.spawnIntervalMs);
   const second = game.state().item;
@@ -64,7 +71,7 @@ test("only live, server-issued items award gold, once each", () => {
   assert.deepEqual(sounds, []);
 });
 
-test("only item points unlock one timed Prime Time, with faster customers", () => {
+test("item points unlock repeatable Prime Time boosts with faster customers", () => {
   const { game, sounds, advance } = setup();
   game.manualCustomer();
   game.start();
@@ -72,7 +79,7 @@ test("only item points unlock one timed Prime Time, with faster customers", () =
   for (let i = 0; i < count; i++) {
     if (i) advance(config.spawnIntervalMs);
     assert.equal(game.state().primeActive, false);
-    game.collect(game.state().item.id);
+    assert.equal(game.collect(game.state().item.id), true);
   }
   const prime = game.state();
   assert.equal(prime.primeActive, true);
@@ -83,11 +90,19 @@ test("only item points unlock one timed Prime Time, with faster customers", () =
   advance(prime.nextCustomerAt - prime.now);
   assert.equal(game.state().gold, before + config.customerGold);
   assert.deepEqual(sounds.slice(soundsBefore), ["P"]);
-  advance(config.primeDurationMs);
-  assert.equal(game.state().primeActive, false);
-  assert.ok(game.state().item);
-  game.collect(game.state().item.id);
-  assert.equal(game.state().primeActive, false);
+  advance(prime.primeEndsAt - game.state().now);
+  const afterPrime = game.state();
+  assert.equal(afterPrime.primeActive, false);
+  assert.equal(afterPrime.itemGoldCollected, 0);
+  for (let i = 0; i < count; i++) {
+    if (i) advance(config.spawnIntervalMs);
+    assert.equal(game.state().primeActive, false);
+    assert.equal(game.collect(game.state().item.id), true);
+  }
+  const secondPrime = game.state();
+  assert.equal(secondPrime.day, prime.day);
+  assert.equal(secondPrime.primeActive, true);
+  assert.equal(secondPrime.primeEndsAt - secondPrime.now, config.primeDurationMs);
 });
 
 test("the day deadline opens night and rejects an old daytime item", () => {
@@ -103,46 +118,67 @@ test("the day deadline opens night and rejects an old daytime item", () => {
 });
 
 test("a final daytime slot is skipped when the item would reach the floor after nightfall", () => {
-  const { game, advance } = setup(() => 0.5, { dayDurationMs: 3500 });
-  assert.equal(game.start().item.kind, "coin");
+  const { game, advance } = setup(undefined, {
+    dayDurationMs: config.spawnIntervalMs + config.itemLifetimeMs - 1,
+  });
+  const first = game.start().item;
   advance(config.spawnIntervalMs);
-  assert.equal(game.state().phase, "day");
-  assert.equal(game.state().item, null);
-  advance(999);
-  assert.equal(game.state().item, null);
+  let state = game.state();
+  assert.equal(state.phase, "day");
+  assert.deepEqual(state.items.map(item => item.id), [first.id]);
+  advance(state.endsAt - state.now - 1);
+  state = game.state();
+  assert.equal(state.phase, "day");
+  assert.deepEqual(state.items, []);
   advance(1);
   assert.equal(game.state().phase, "night");
 });
 
 test("a final daytime slot still spawns a bomb when the full fall fits exactly", () => {
-  const { game, advance } = setup(() => 0, { dayDurationMs: 5000 });
-  game.start();
+  const { game, advance } = setup(() => 0, {
+    dayDurationMs: config.spawnIntervalMs + config.itemLifetimeMs,
+  });
+  const first = game.start().item;
   advance(config.spawnIntervalMs);
   const state = game.state();
-  assert.equal(state.item.kind, "bomb");
-  assert.equal(state.item.expiresAt - state.item.spawnedAt, config.itemLifetimeMs);
-  assert.equal(state.item.expiresAt, state.endsAt);
+  const [stillFalling, finalBomb] = state.items;
+  assert.equal(stillFalling.id, first.id);
+  assert.equal(finalBomb.kind, "bomb");
+  assert.equal(finalBomb.spawnedAt - first.spawnedAt, config.spawnIntervalMs);
+  assert.equal(finalBomb.expiresAt - finalBomb.spawnedAt, config.itemLifetimeMs);
+  assert.equal(finalBomb.expiresAt, state.endsAt);
+  assert.equal(game.collect(finalBomb.id), true);
+  assert.deepEqual(game.state().items.map(item => item.id), [first.id]);
 });
 
-test("security starts before stars, each star adds one second, and the cap is thirty seconds", () => {
-  const { game, advance } = setup(undefined, { thiefIntervalMs: [89000, 89000] });
+test("Night 7 stars extend Security Mode one second at a time to the thirty-second cap", () => {
+  const { game, advance } = setup(undefined, { thiefIntervalMs: [100000, 100000] });
   game.start();
+  for (let day = 1; day < 7; day++) {
+    advance(config.dayDurationMs);
+    assert.equal(game.state().phase, "night");
+    advance(config.nightDurationMs);
+    assert.equal(game.state().phase, "day");
+  }
   advance(config.dayDurationMs);
+  assert.equal(game.state().day, 7);
   assert.equal(game.state().item, null);
   assert.equal(game.activateSecurity(), true);
   const start = game.state().now;
   assert.equal(game.state().security.endsAt - start, 15000);
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < config.securityMaxStars; i++) {
     const { item } = game.state();
     assert.equal(item.kind, "star");
     assert.equal(game.collect(item.id), true);
     assert.equal(game.collect(item.id), false);
     assert.equal(game.state().security.endsAt - start, 16000 + i * 1000);
-    advance(config.starIntervalMs);
+    if (i < config.securityMaxStars - 1) advance(2000);
   }
   assert.equal(game.state().item, null);
   assert.equal(game.activateSecurity(), false);
-  advance(30000);
+  advance(start + config.securityMaxMs - game.state().now - 1);
+  assert.equal(game.state().security.active, true);
+  advance(1);
   assert.equal(game.state().security.active, false);
   assert.equal(game.activateSecurity(), false);
 });
@@ -174,7 +210,10 @@ test("VIP selection uses the RTC example and falls back to random without a read
 });
 
 test("the first VIP arrives during Prime Time even when its longest interval exceeds the boost", () => {
-  const { game, advance } = setup(() => 0.99999, { primeThreshold: config.itemPoints });
+  const { game, advance } = setup(() => 0.99999, {
+    primeThreshold: config.itemPoints,
+    primeVipMs: [25000, 25000],
+  });
   assert.equal(game.collect(game.start().item.id), true);
   const prime = game.state();
   assert.ok(prime.nextVipAt < prime.primeEndsAt);
@@ -257,12 +296,12 @@ test("the summary counts every visitor type and both theft outcomes across shift
   let roll = 0.5;
   const { game, advance } = setup(() => roll, {
     dayDurationMs: 5000,
-    nightDurationMs: 5000,
+    nightDurationMs: 15000,
     primeThreshold: config.itemPoints,
     primeCustomerMs: [1000, 1000],
     primeVipMs: [1000, 1000],
-    thiefIntervalMs: [2000, 2000],
-    securityBaseMs: 3000,
+    thiefIntervalMs: [7000, 7000],
+    securityBaseMs: 10000,
   });
   game.collect(game.start().item.id);
   game.manualCustomer();
@@ -273,9 +312,9 @@ test("the summary counts every visitor type and both theft outcomes across shift
   }
   advance(2000);
   assert.equal(game.activateSecurity(), true);
-  advance(2000);
+  advance(7000);
   assert.equal(game.state().lastTheft.blocked, true);
-  advance(2000);
+  advance(7000);
   assert.equal(game.state().lastTheft.blocked, false);
   advance(1000);
   assert.equal(game.state().day, 2);
